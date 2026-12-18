@@ -1,0 +1,154 @@
+name: E-Kutubxona backup watchdog
+on:
+  schedule:
+    - cron: "12 23 * * *"
+  workflow_dispatch:
+permissions: {}
+concurrency: backup-watchdog
+jobs:
+  check:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check scheduled completion without credentials
+        id: check
+        shell: bash
+        run: |
+          node --input-type=module <<'JS'
+          import fs from 'node:fs'
+          const zone = "Asia/Tashkent";
+          const fmt = new Intl.DateTimeFormat("ru-RU", {
+            timeZone: zone,
+            dateStyle: "short",
+            timeStyle: "medium",
+            hourCycle: "h23",
+          });
+          function slot(now) {
+            // At 03:00 in Uzbekistan the UTC date is still the previous day.
+            const day = 86400000;
+            return Math.floor((now + 7200000) / day) * day - 7200000;
+          }
+          function check(data, now) {
+            const start = slot(now);
+            if (data?.version !== 1 || !Object.hasOwn(data, "last")) return "unavailable";
+            const r = data.last;
+            if (!r || Number(r.started) < start) return "missing";
+            if (!Number.isFinite(+r.started) || +r.started > now + 60000)
+              return "unavailable";
+            if (!r.finished) return "interrupted";
+            if (+r.finished < +r.started || +r.finished > now + 60000)
+              return "unavailable";
+            if (!r.notified) return "unreported";
+            return r.succeeded ? "ok" : "reported";
+          }
+          const reasons = {
+            missing: "Bugungi rejali vazifa boshlanganiga dalil yo‘q.",
+            interrupted:
+              "Vazifa boshlandi, ammo tugash qaydi yo‘q. Majburan to‘xtagan bo‘lishi mumkin.",
+            unreported: "Vazifa tugadi, ammo Telegram xabari tasdiqlanmadi.",
+            unavailable:
+              "Vercel yoki baza javobini tekshirib bo‘lmadi. Zaxira holati noma’lum.",
+          };
+          async function inspect(request = fetch) {
+            for (let i = 0; i < 3; i++) {
+              try {
+                const r = await request(
+                  "https://e-kutubxona-two.vercel.app/api/backup-health",
+                  {
+                    redirect: "error",
+                    cache: "no-store",
+                    signal: AbortSignal.timeout(10000),
+                  },
+                );
+                if (r.ok) {
+                  const data = await r.json(),
+                    state = check(data, Date.now());
+                  if (state !== "unavailable") return { state, data };
+                }
+              } catch {
+                /* Retry transient transport failures without logging URLs or credentials. */
+              }
+              if (i < 2) await new Promise((r) => setTimeout(r, 15000));
+            }
+            return { state: "unavailable" };
+          }
+          function report({ state, data }, now) {
+            const r = data?.last;
+            return [
+              "<b>E-KUTUBXONA | e-kutubxona-two.vercel.app</b>",
+              "⚠️ <b>Mustaqil zaxira nazorati</b>",
+              reasons[state],
+              "Jadval · " + fmt.format(slot(now)),
+              "Tekshiruv · " + fmt.format(now) + " (Toshkent)",
+              ...(r && +r.started >= slot(now)
+                ? ["Boshlanish · " + fmt.format(+r.started)]
+                : []),
+              ...(state === "unreported"
+                ? ["Zaxira · " + (r.succeeded ? "muvaffaqiyatli" : "xatolik")]
+                : []),
+              "Vercel jurnali va oxirgi Blob nusxasini tekshiring.",
+            ].join("\n");
+          }
+          const outcome=await inspect()
+          const test=process.env.GITHUB_EVENT_NAME==='workflow_dispatch'
+          const now=Date.now()
+          console.log('Status',outcome.state)
+          const text=test?['<b>E-KUTUBXONA | e-kutubxona-two.vercel.app</b>','✅ Mustaqil nazorat · sinov',fmt.format(now)+' (Toshkent)','03:00 · kunlik zaxira','04:12 · GitHub Actions tekshiruvi','Oddiy status shu yerda yangilanadi. Xato bo‘lsa alohida xabar keladi.'].join('\n'):reasons[outcome.state]?report(outcome,now):''
+          if(text){
+            fs.writeFileSync('notice.txt',text)
+            fs.appendFileSync(process.env.GITHUB_OUTPUT,'send=yes\n')
+          }
+          JS
+      - name: Deliver Telegram notice
+        if: steps.check.outputs.send == 'yes'
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_ADMIN_ID: ${{ secrets.TELEGRAM_ADMIN_ID }}
+        shell: bash
+        run: |
+          node --input-type=module <<'JS'
+          import fs from 'node:fs'
+          async function notify(text, request = fetch, urgent = false) {
+            const { TELEGRAM_BOT_TOKEN: token, TELEGRAM_ADMIN_ID: chat } = process.env;
+            if (!token || !chat) throw Error("Configuration");
+            const edit = !urgent;
+            for (let attempt = 0; attempt < 2; attempt++) {
+              const r = await request(
+                "https://api.telegram.org/bot" +
+                  token +
+                  (edit ? "/editMessageText" : "/sendMessage"),
+                {
+                  method: "POST",
+                  redirect: "error",
+                  signal: AbortSignal.timeout(8000),
+                  headers: { "content-type": "application/json" },
+                  body: JSON.stringify({
+                    chat_id: chat,
+                    message_id: edit ? 296 : undefined,
+                    text,
+                    parse_mode: "HTML",
+                    disable_web_page_preview: true,
+                  }),
+                },
+              );
+              const data = await r.json();
+              if (r.ok && data.ok) return data.result.message_id;
+              if (edit && data.description?.includes("message is not modified"))
+                return 296;
+              if (edit && data.description?.includes("message to edit not found"))
+                return notify(text, request, true);
+              const wait = data.parameters?.retry_after;
+              if (attempt === 0 && r.status === 429 && wait > 0 && wait <= 5) {
+                await new Promise((done) => setTimeout(done, wait * 1000));
+                continue;
+              }
+              throw Error("Telegram rejected");
+            }
+          }
+          try {
+            const urgent=process.env.GITHUB_EVENT_NAME==='schedule'
+            await notify(fs.readFileSync('notice.txt','utf8'),fetch,urgent)
+            console.log('Telegram confirmed')
+          } catch {console.error('Telegram delivery failed');process.exitCode=1}
+          JS
