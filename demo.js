@@ -16,7 +16,7 @@ export function demo(op, data) {
     rev: 0,
   };
   if (op !== "read") {
-    change(state, data);
+    change(state, {...data,op});
     state.rev++;
   }
   sessionStorage.setItem("sample", JSON.stringify(state));
@@ -29,3 +29,4 @@ export function demo(op, data) {
     demo: true,
   };
 }
+
