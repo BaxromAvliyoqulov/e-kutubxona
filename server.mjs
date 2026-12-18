@@ -199,6 +199,17 @@ export default async function handler(req, res) {
       return send({ setup: !cloud && !(await one("admin")) }, 401);
     const row = await one(s.account);
     if (row.login === "admin") {
+      if (cloud && b.op === "exportBackup" && b.account === "admin") {
+        const { archive } = await import("./vault.mjs");
+        const client = await db.connect();
+        try {
+          const { bytes } = await archive(client);
+          res.setHeader("Content-Type", "application/octet-stream");
+          return res.end(bytes);
+        } finally {
+          client.release();
+        }
+      }
       if (!["read", "create", "renew", "password", "payment"].includes(b.op))
         return send({ error: "Amal taqiqlangan" }, 403);
       requireOk(b.op === "read" || b.account === "admin", "Sessiya almashdi");

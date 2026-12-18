@@ -1,5 +1,5 @@
 import pg from "pg";
-import { backup } from "../backup.mjs";
+import { archive } from "../vault.mjs";
 const pool = new pg.Pool({
   connectionString: process.env.DATABASE_URL,
   max: 1,
@@ -16,8 +16,8 @@ export default async function handler(req, res) {
   let client;
   try {
     client = await pool.connect();
-    const day = await backup(client);
-    return res.status(200).json({ ok: true, day });
+    const { path, sha256 } = await archive(client);
+    return res.status(200).json({ ok: true, path, sha256 });
   } catch (e) {
     console.error("Daily backup failed", e.code);
     return res.status(500).json({ ok: false });

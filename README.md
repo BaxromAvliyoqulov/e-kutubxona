@@ -34,3 +34,12 @@ Neon main snapshot alohida branchga finalize=false bilan tiklandi. Yozuvlar nazo
 ## Kunlik nusxa
 Vercel Production cron /api/backup har kuni 22:00 UTC (Toshkent 03:00). CRON_SECRET talab qilinadi. library_backup.runs va entries oxirgi 7 muvaffaqiyatli kunni saqlaydi. Nusxa ayni PostgreSQL bazasida. Tashqi avariya zaxirasi uchun alohida ombor kerak. Sessiyalar va tezlik cheklovlari olinmaydi.
 Tiklashni faqat ajratilgan test branchida bajaring. Kerakli day va kind uchun jsonb_populate_record(NULL::public.school,payload) kabi qatorlarni avval school, keyin payment, library_record, library_photo, library_event tartibida mos sxemaga yuklang. library_record.seq ketma-ketligini eng katta qiymatga moslang. Asosiy bazani almashtirishdan avval kartalar va qarzlar sonini solishtiring.
+
+## Neon butunlay yo‘qolganida
+
+Production cron Vercel Private Blob e-kutubxona-backups omborida oxirgi 30 kunlik muvaffaqiyatli nusxani saqlaydi. Nusxa AES-256-GCM bilan himoyalangan, har bir nusxa kaliti RSA-OAEP SHA-256 bilan o‘ralgan. Maxfiy PEM kalitni repodan va serverdan tashqarida saqlang.
+
+1. Vercel Storage ichida library/v1/YYYY-MM-DD.ekb faylini tanlang. Mahalliy nusxani yuklang yoki faqat tiklash jarayoniga BLOB_READ_WRITE_TOKEN bering va buyruqda fayl o‘rniga ombordagi yo‘lini kiriting.
+2. Node 24 va npm ci bilan RESTORE_DATABASE_URL belgilanmagan holda node restore.mjs YYYY-MM-DD.ekb /secure/e-kutubxona-recovery.pem ni bajaring. Bu izolyatsiyalangan vaqtinchalik PGlite sinovi.
+3. Yangi bo‘sh PostgreSQL bazasini yarating. RESTORE_DATABASE_URL ni uning xavfsiz ulanish satriga sozlang va buyruqni takrorlang. Mavjud public jadvallar bo‘lsa tiklash rad etiladi. Qator sonlarini tekshiring.
+4. Vercel Production DATABASE_URL ni tiklangan bazaga almashtirib qayta deploy qiling. Server sessiyalarni yangidan yaratadi. Admin, maktab, kitob berish, qaytarish va yangi zaxira ishini tekshiring. Tiklash muhitidan maxfiy o‘zgaruvchilarni olib tashlang.
