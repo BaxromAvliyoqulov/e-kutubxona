@@ -22,6 +22,5 @@ Toshkent sanasi bo‘yicha kechikkan yoki yo‘qolgan qarz yangi berishni to‘x
 
 Vercel Node 24 production uchun DATABASE_URL va ADMIN_HASH maxfiy qiymatlari kerak. ADMIN_HASH formati UUID:hex, scryptSync(password,uuid,32). Birinchi ishga tushishda admin yaratiladi. Mavjud admin uchun hashni yangilash alohida baza amali. Preview uchun alohida sinov bazasi kerak. Haqiqiy ma’lumotlarni demoga kiritmang.
 
-## Pilot chegaralari
-
-Maktab holati versiyalangan JSON satrida saqlanadi. Hajm chegarasi 3.8 MB, jumladan rasmlar. Katta maktablar uchun jadvallarni ajratish, rasm ombori, sahifalash, audit, markazlashgan kirish cheklovi va zaxiradan tiklash sinovi kerak. Ochiq sahifa 4 soniyada yangilanadi, tahrir oynasi ochiqligida yangilanish kutadi. Kamera HTTPS yoki localhost talab qiladi. Elektron jurnal API va avtomatik to‘lov ulanmagan.
+## Sinov va saqlash
+PostgreSQL maktab yozuvlari, rasmlar va amallarni alohida jadvallarda saqlaydi. Lokal SQLite va umumiy demo uchun 3.8 MB chegara mavjud. Serverli interfeys har 4 soniyada yangilanadi. Vercel bazasi sozlanmagan bo‘lsa, faqat bitta brauzer oynasida ishlaydigan demo yaratiladi. Kamera HTTPS yoki localhost talab qiladi. Elektron jurnal API va avtomatik to‘lov ulanmagan.

@@ -15,3 +15,15 @@ for (const w of [400, 600, 700, 800])
       "-normal.woff2",
     "public/" + w + ".woff2",
   );
+import { writeFileSync, readFileSync } from "node:fs";
+if (process.env.VERCEL && !process.env.DATABASE_URL) {
+  copyFileSync("domain.mjs", "public/domain.js");
+  copyFileSync("demo.js", "public/demo.js");
+  const js = readFileSync("app.js", "utf8")
+    .replace(
+      "Demo barcha uchun ochiq. Faqat sinov ma’lumotlarini kiriting.",
+      "Lokal demo · Ma’lumotlar shu oynada saqlanadi. Maktab serveri hali ulanmagan.",
+    );
+  writeFileSync("public/app.js", "import {demo} from './demo.js';\n" + js);
+}
+

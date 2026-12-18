@@ -20,7 +20,23 @@ const h = (x) =>
     .replaceAll(">", "&gt;")
     .replaceAll('"', "&quot;");
 const icon = (n) => `<i data-lucide="${n}"></i>`,
-  icons = () => lucide.createIcons();
+  icons = () => {
+    lucide.createIcons();
+    document
+      .querySelectorAll("img[data-photo]")
+      .forEach((img) => photos.observe(img));
+  };
+const photos = new IntersectionObserver((entries) => {
+  for (const { target, isIntersecting } of entries)
+    if (isIntersecting) {
+      photos.unobserve(target);
+      request("photo", { id: target.dataset.photo })
+        .then((x) => {
+          if (x?.jpeg && target.isConnected) target.src = x.jpeg;
+        })
+        .catch(() => (target.alt = "Rasm yuklanmadi"));
+    }
+});
 const btn = (a, t, i, c = "", v = "") =>
   `<button type="button" class="${c}" data-a="${a}" data-v="${h(v)}">${i ? icon(i) : ""}${h(t)}</button>`;
 const field = (n, t, v = "", type = "text", extra = "required") =>
@@ -68,6 +84,37 @@ function error(e) {
   else notify(e.message);
 }
 async function api(op, data = {}) {
+  const base = d;
+  let x = await request(op, { since: base?.rev, ...data });
+  if (x?.updated) x = await request("read", { since: base?.rev });
+  for (let retry = 0; x?.records && retry < 4; retry++) {
+    const same = base?.account === x.account;
+    const maps = {};
+    for (const k of ["people", "books", "loans"])
+      maps[k] = new Map((same ? base[k] : []).map((i) => [i.id || i.code, i]));
+    if (base && !same) x = await request("read", { since: -1 });
+    while (x?.records) {
+      for (const r of x.records)
+        maps[r.kind].set(r.payload.id || r.payload.code, r.payload);
+      if (!x.cursor) {
+        for (const k in maps) x[k] = [...maps[k].values()];
+        x.loans.sort((a, b) => b.start.localeCompare(a.start));
+        delete x.records;
+        return x;
+      }
+      x = await request("read", {
+        cursor: x.cursor,
+        snapshot: x.rev,
+        since: same ? base.rev : -1,
+      });
+    }
+    if (x?.restart) x = await request("read", { since: base?.rev });
+  }
+  if (x?.records) throw Error("Yuklashni qayta sinang");
+  return x;
+}
+async function request(op, data = {}) {
+ if(typeof demo==="function"){const result=demo(op,data);if(!result){login();return}return result}
   const r = await fetch("/api", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -140,6 +187,7 @@ const actions = () =>
   btn("take", "Qaytarish", "book-down", "soft");
 let people, books, debts, stats, groups;
 function index() {
+  removed = new Set(d.loans.filter((l) => l.resolution).map((l) => l.code));
   people = new Map(d.people.map((p) => [p.id, p]));
   books = new Map(d.books.map((b) => [b.code, b]));
   debts = new Map();
@@ -167,15 +215,17 @@ function index() {
   );
 }
 const avatar = (p) =>
-  p.photo
-    ? `<img class="avatar" src="${p.photo}" alt="">`
-    : `<b class="avatar a${p.name.charCodeAt(0) % 4}">${h(
-        p.name
-          .split(" ")
-          .slice(0, 2)
-          .map((x) => x[0])
-          .join(""),
-      )}</b>`;
+  p.photo === "stored"
+    ? `<img class="avatar" data-photo="${h(p.id)}" alt="">`
+    : p.photo
+      ? `<img class="avatar" src="${p.photo}" alt="">`
+      : `<b class="avatar a${p.name.charCodeAt(0) % 4}">${h(
+          p.name
+            .split(" ")
+            .slice(0, 2)
+            .map((x) => x[0])
+            .join(""),
+        )}</b>`;
 const status = (l) =>
   l.end
     ? badge(l.condition, l.condition === "Yaxshi" ? "" : "warn")
@@ -248,8 +298,23 @@ function leaders(g) {
     .filter((p) => (!g || p.group === g) && stats.get(p.id)[k])
     .sort((a, b) => stats.get(b.id)[k] - stats.get(a.id)[k]);
 }
-const retired = (c) => d.loans.some((l) => l.code === c && l.resolution);
+let removed = new Set();
+const retired = (c) => removed.has(c);
+let shown = 60,
+  hasMore = false;
 function list() {
+  hasMore = false;
+  const result = rowsView();
+  return (
+    result +
+    (hasMore ? btn("moreRows", "Yana ko‘rsatish", "chevron-down", "soft") : "")
+  );
+}
+function subset(data) {
+  hasMore = data.length > shown;
+  return data.slice(0, shown);
+}
+function rowsView() {
   if (page === "home") return home();
   if (page === "classes" && !group)
     return `<div class="grid">${
@@ -266,15 +331,14 @@ function list() {
       ranking === "care"
         ? "Yaxshi holatda qaytarilgan kitoblar"
         : "Qaytarilgan kitoblar",
-      leaders(group)
+      subset(leaders(group))
         .map((p, i) => personRow(p, i + 1))
         .join(""),
     );
   if (page === "books")
     return card(
       "Inventar",
-      d.books
-        .filter((b) => match(b.title, b.author, b.code, b.isbn))
+      subset(d.books.filter((b) => match(b.title, b.author, b.code, b.isbn)))
         .map(
           (b, i) =>
             `<button class="row" data-a="copy" data-v="${h(b.code)}"><b class="cover a${i % 4}">${icon("book")}</b><span class="grow">${h(b.title)}<small>${h(b.author)} · #${h(b.code)}</small></span>${retired(b.code) ? badge("Chiqarilgan", "red") : debts.has(b.code) ? status(debts.get(b.code)) : badge("Mavjud")}</button>`,
@@ -284,8 +348,8 @@ function list() {
   if (page === "loans")
     return card(
       "Kitob aylanishi",
-      d.loans
-        .filter(
+      subset(
+        d.loans.filter(
           (l) =>
             (filter === "all" ||
               (!l.end && (!filter || l.lost || l.due < d.today))) &&
@@ -295,16 +359,18 @@ function list() {
               people.get(l.person).name,
               people.get(l.person).group,
             ),
-        )
+        ),
+      )
         .map(loanRow)
         .join(""),
     );
   return card(
     group ? h(group) : "Barcha kitobxonlar",
-    d.people
-      .filter(
+    subset(
+      d.people.filter(
         (p) => (!group || group === p.group) && match(p.name, p.group, p.key),
-      )
+      ),
+    )
       .map((p) => personRow(p))
       .join(""),
   );
@@ -438,6 +504,13 @@ document.onclick = async (e) => {
       return;
     }
     close();
+    if (a === "moreRows") {
+      shown += 60;
+      $("#list").innerHTML = list();
+      icons();
+      return;
+    }
+    shown = 60;
     if (a === "close") return;
     if (a === "demo" || a === "logout")
       return await write(a === "demo" ? "login" : "logout", { login: "demo" });
@@ -634,3 +707,4 @@ setInterval(() => {
   )
     refresh().catch(() => notify("Server bilan aloqa uzildi"));
 }, 4000);
+

@@ -21,7 +21,7 @@ try {
     let cookie = "",
       account = "";
     return async (op, b = {}, status = 200) => {
-      if (op === "login") account = b.login;
+      if (op === "login" || op === "setup") account = b.login;
       const r = await fetch(url + "/api", {
         method: "POST",
         headers: { cookie, "Content-Type": "application/json" },

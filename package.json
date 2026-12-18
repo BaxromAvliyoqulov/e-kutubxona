@@ -4,7 +4,7 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "node test.mjs",
+    "test": "node postgres.test.mjs && node test.mjs",
     "start": "node server.mjs",
     "build": "node build.mjs"
   },
@@ -21,6 +21,7 @@
     "playwright": "^1.58.2"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.3",
     "prettier": "^3.10.3"
   },
   "engines": {
