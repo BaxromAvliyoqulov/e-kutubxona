@@ -43,3 +43,6 @@ Production cron Vercel Private Blob e-kutubxona-backups omborida oxirgi 30 kunli
 2. Node 24 va npm ci bilan RESTORE_DATABASE_URL belgilanmagan holda node restore.mjs YYYY-MM-DD.ekb /secure/e-kutubxona-recovery.pem ni bajaring. Bu izolyatsiyalangan vaqtinchalik PGlite sinovi.
 3. Yangi bo‘sh PostgreSQL bazasini yarating. RESTORE_DATABASE_URL ni uning xavfsiz ulanish satriga sozlang va buyruqni takrorlang. Mavjud public jadvallar bo‘lsa tiklash rad etiladi. Qator sonlarini tekshiring.
 4. Vercel Production DATABASE_URL ni tiklangan bazaga almashtirib qayta deploy qiling. Server sessiyalarni yangidan yaratadi. Admin, maktab, kitob berish, qaytarish va yangi zaxira ishini tekshiring. Tiklash muhitidan maxfiy o‘zgaruvchilarni olib tashlang.
+
+## Telegram holati
+Kunlik cron nusxa tekshirilgach TELEGRAM_BOT_TOKEN va TELEGRAM_ADMIN_ID (faqat Production Sensitive) orqali status yuboradi. 500 zaxiralash xatosini, 502 nusxa saqlanib xabar tasdiqlanmaganini bildiradi. Xatolarni id orqali solishtiring. Admin sessiyasida checkBackup amali shu jarayonni qo‘lda tekshiradi. Funksiya umuman ishga tushmasa yoki majburan to‘xtatilsa ichki xabar yuborilmaydi.

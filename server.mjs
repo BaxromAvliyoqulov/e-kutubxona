@@ -199,6 +199,10 @@ export default async function handler(req, res) {
       return send({ setup: !cloud && !(await one("admin")) }, 401);
     const row = await one(s.account);
     if (row.login === "admin") {
+      if (cloud && b.op === "checkBackup" && b.account === "admin") {
+        const { run } = await import("./backup-status.mjs");
+        return send(await run(db, { manual: true }));
+      }
       if (cloud && b.op === "exportBackup" && b.account === "admin") {
         const { archive } = await import("./vault.mjs");
         const client = await db.connect();
