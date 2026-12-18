@@ -16,14 +16,19 @@ for (const w of [400, 600, 700, 800])
     "public/" + w + ".woff2",
   );
 import { writeFileSync, readFileSync } from "node:fs";
-if (process.env.VERCEL && !process.env.DATABASE_URL) {
+if (process.env.VERCEL) {
   copyFileSync("domain.mjs", "public/domain.js");
   copyFileSync("demo.js", "public/demo.js");
-  const js = readFileSync("app.js", "utf8")
-    .replace(
-      "Demo barcha uchun ochiq. Faqat sinov ma’lumotlarini kiriting.",
-      "Lokal demo · Ma’lumotlar shu oynada saqlanadi. Maktab serveri hali ulanmagan.",
-    );
-  writeFileSync("public/app.js", "import {demo} from './demo.js';\n" + js);
+  const js = readFileSync("app.js", "utf8").replace(
+    "Demo barcha uchun ochiq. Faqat sinov ma’lumotlarini kiriting.",
+    "Lokal demo · Ma’lumotlar shu oynada saqlanadi.",
+  );
+  writeFileSync(
+    "public/app.js",
+    "import {demo} from './demo.js';\n" +
+      "const offline=" +
+      !process.env.DATABASE_URL +
+      ";\n" +
+      js,
+  );
 }
-

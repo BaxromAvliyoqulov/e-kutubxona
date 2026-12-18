@@ -114,7 +114,19 @@ async function api(op, data = {}) {
   return x;
 }
 async function request(op, data = {}) {
- if(typeof demo==="function"){const result=demo(op,data);if(!result){login();return}return result}
+  if (
+    typeof demo === "function" &&
+    (sessionStorage.getItem("demo") ||
+      (op === "login" && data.login === "demo") ||
+      offline)
+  ) {
+    const result = demo(op, data);
+    if (!result) {
+      login();
+      return;
+    }
+    return result;
+  }
   const r = await fetch("/api", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -707,4 +719,3 @@ setInterval(() => {
   )
     refresh().catch(() => notify("Server bilan aloqa uzildi"));
 }, 4000);
-

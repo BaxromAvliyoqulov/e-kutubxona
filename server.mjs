@@ -154,7 +154,7 @@ export default async function handler(req, res) {
       const row = await one(field(b.login, 40));
       requireOk(
         row &&
-          (row.login === "demo" ||
+          ((!cloud && row.login === "demo") ||
             timingSafeEqual(
               Buffer.from(row.secret),
               Buffer.from(
@@ -215,6 +215,7 @@ export default async function handler(req, res) {
       }
       return send({
         admin: true,
+        account: "admin",
         schools: (
           await sql(
             "SELECT login,name,expiry FROM school WHERE login NOT IN ('admin','demo')",
