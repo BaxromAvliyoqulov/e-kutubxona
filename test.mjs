@@ -68,6 +68,37 @@ try {
   await a("give", { ...give, rev: 6, code: "456" });
   await root("renew", { login: "one", expiry: "2020-01-01" });
   await a("read", {}, 401);
+  await client()("read", {}, 401);
+  await b(
+    "people",
+    { account: "one", rev: 0, rows: [{ key: "2", name: "Test", group: "6A" }] },
+    400,
+  );
+  await b("renew", { account: "two", login: "one", rev: 0 }, 403);
+  await root("people", { rows: [] }, 403);
+  const cross = await fetch(url + "/api", {
+    method: "POST",
+    headers: {
+      Origin: "https://example.org",
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ op: "read" }),
+  });
+  assert.equal(cross.status, 403);
+  const invalid = await fetch(url + "/api", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: "{",
+  });
+  assert.equal(invalid.status, 400);
+  await root("password", { login: "two", password: randomUUID() });
+  await b("read", {}, 401);
+  await root("logout");
+  await root("read", {}, 401);
+  console.log(
+    "Tenant, role, invalid request, origin and revoked-session checks OK",
+  );
+
   console.log("API OK");
   browser = await chromium.launch({ channel: "msedge" });
   const errors = [];
@@ -121,6 +152,57 @@ try {
     await mobile.locator(".metrics button:nth-child(3) strong").innerText(),
     "12",
   );
+  // Feed Code 128 C (1003) through the real browser decoder, replacing only the physical camera.
+  await mobile.evaluate(() => {
+    navigator.mediaDevices.getUserMedia = async () => {
+      const c = document.createElement("canvas");
+      c.width = 640;
+      c.height = 480;
+      const ctx = c.getContext("2d");
+      const draw = () => {
+        ctx.fillStyle = "white";
+        ctx.fillRect(0, 0, 640, 480);
+        ctx.fillStyle = "black";
+        let x = 92;
+        Array.from("2112322213121212232232112331112").forEach((n, i) => {
+          if (i % 2 === 0) ctx.fillRect(x, 130, 8 * Number(n), 220);
+          x += 8 * Number(n);
+        });
+      };
+      const stream = c.captureStream(12);
+      window.testTrack = stream.getVideoTracks()[0];
+      const tick = setInterval(
+        () =>
+          window.testTrack.readyState === "ended"
+            ? clearInterval(tick)
+            : draw(),
+        80,
+      );
+      draw();
+      return stream;
+    };
+  });
+  await click(mobile, ".bottom [data-a=give]");
+  await click(mobile, "[data-a=person]");
+  await click(mobile, "[data-a=camera]");
+  await mobile
+    .getByText("Kitob berildi", { exact: true })
+    .waitFor({ timeout: 10000 });
+  assert.equal(
+    await mobile.evaluate(() => window.testTrack.readyState),
+    "ended",
+  );
+  await click(mobile, ".bottom [data-a=take]");
+  await click(mobile, "[data-a=camera]");
+  await mobile.locator("form#return").waitFor({ timeout: 10000 });
+  assert.equal(
+    await mobile.evaluate(() => window.testTrack.readyState),
+    "ended",
+  );
+  await click(mobile, ".submit");
+  await mobile.getByText("Qarz yopildi").waitFor();
+  console.log("Code 128 scan and camera shutdown OK");
+
   assert.deepEqual(errors, []);
   console.log("Edge desktop + mobile OK");
 } finally {

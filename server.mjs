@@ -115,7 +115,8 @@ export default async function handler(req, res) {
       req.method != "POST" ||
       req.headers["content-type"] !== "application/json" ||
       (req.headers.origin &&
-        new URL(req.headers.origin).host !== req.headers.host)
+        req.headers.origin !==
+          (cloud ? "https://" : "http://") + req.headers.host)
     )
       return send({}, 403);
     let raw = "";
@@ -124,7 +125,14 @@ export default async function handler(req, res) {
       raw += c;
       requireOk(raw.length < 1500000);
     }
-    const b = raw ? JSON.parse(raw) : req.body,
+    let payload;
+    try {
+      payload = raw ? JSON.parse(raw) : req.body;
+    } catch {
+      return send({ error: "JSON xato" }, 400);
+    }
+    requireOk(payload && typeof payload.op === "string");
+    const b = payload,
       token = req.headers.cookie?.match(/(?:^|; )sid=([\w-]+)/)?.[1];
     if (b.op === "logout") {
       res.setHeader(
@@ -187,6 +195,8 @@ export default async function handler(req, res) {
       return send({ setup: !cloud && !(await one("admin")) }, 401);
     const row = await one(s.account);
     if (row.login === "admin") {
+      if (!["read", "create", "renew", "password"].includes(b.op))
+        return send({ error: "Amal taqiqlangan" }, 403);
       requireOk(b.op === "read" || b.account === "admin", "Sessiya almashdi");
       if (b.op === "create")
         await create(
@@ -223,6 +233,19 @@ export default async function handler(req, res) {
         ).rows,
       });
     }
+    if (
+      ![
+        "read",
+        "people",
+        "book",
+        "history",
+        "give",
+        "return",
+        "lost",
+        "photo",
+      ].includes(b.op)
+    )
+      return send({ error: "Amal taqiqlangan" }, 403);
     if (row.expiry && row.expiry < day())
       return send({ error: "Abonent muddati tugagan" }, 401);
     if (

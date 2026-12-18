@@ -57,23 +57,23 @@ function notify(t) {
   clearTimeout(timer);
   timer = setTimeout(() => (o.hidden = true), 3500);
 }
-function sleaders() {
+function stop() {
   generation++;
-  reader?.sleaders();
+  reader?.stop();
   reader = null;
   modal
     .querySelector("video")
     ?.srcObject?.getTracks()
-    .forEach((t) => t.sleaders());
+    .forEach((t) => t.stop());
 }
 function close() {
-  sleaders();
+  stop();
   modal.close();
   modal.innerHTML = "";
 }
 modal.oncancel = close;
 function popup(title, body) {
-  sleaders();
+  stop();
   modal.innerHTML = `<header><h2>${h(title)}</h2>${btn("close", "", "x")}</header>${body}<p role="alert"></p>`;
   if (!modal.open) modal.showModal();
   icons();
@@ -469,7 +469,7 @@ function loan(id) {
   );
 }
 async function camera(name) {
-  sleaders();
+  stop();
   const gen = generation,
     video = $("video");
   if (!navigator.mediaDevices?.getUserMedia)
@@ -485,8 +485,8 @@ async function camera(name) {
       (r, e, c) => {
         if (!r || gen !== generation) return;
         input.value = r.getText();
-        c.sleaders();
-        sleaders();
+        if (reader !== c) c.stop();
+        stop();
         video.hidden = true;
         if (["receive", "give"].includes(input.form.id))
           input.form.requestSubmit();
@@ -494,7 +494,7 @@ async function camera(name) {
       },
     );
   if (gen === generation) reader = controls;
-  else controls.sleaders();
+  else controls.stop();
 }
 function edit(p = {}) {
   popup(
@@ -719,3 +719,4 @@ setInterval(() => {
   )
     refresh().catch(() => notify("Server bilan aloqa uzildi"));
 }, 4000);
+
