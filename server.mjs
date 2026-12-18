@@ -44,6 +44,9 @@ await sql(
   "CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY,account TEXT,expires BIGINT)",
 );
 if (cloud) await initialize(db);
+await sql(
+  "CREATE TABLE IF NOT EXISTS payment(reference TEXT PRIMARY KEY, account TEXT REFERENCES school(login),amount BIGINT,paid TEXT,until_day TEXT)",
+);
 const one = async (x) =>
   (await sql("SELECT * FROM school WHERE login=?", x)).rows[0];
 const hash = (p, s = uid()) => s + ":" + scryptSync(p, s, 32).toString("hex");
@@ -79,6 +82,7 @@ const files = {
   "/style.css": "style.css",
   "/icons.js": "node_modules/lucide/dist/umd/lucide.min.js",
   "/scan.js": "node_modules/@zxing/browser/umd/zxing-browser.min.js",
+  "/excel.js": "node_modules/read-excel-file/bundle/read-excel-file.min.js",
   "/csv.js": "node_modules/papaparse/papaparse.min.js",
 };
 for (let w of [400, 600, 700, 800])
@@ -91,7 +95,7 @@ export default async function handler(req, res) {
   res.setHeader("X-Frame-Options", "DENY");
   res.setHeader(
     "Content-Security-Policy",
-    "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'",
+    "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'",
   );
   const send = (v, status = 200) => {
     res.writeHead(status, { "Content-Type": "application/json" });
@@ -195,9 +199,73 @@ export default async function handler(req, res) {
       return send({ setup: !cloud && !(await one("admin")) }, 401);
     const row = await one(s.account);
     if (row.login === "admin") {
-      if (!["read", "create", "renew", "password"].includes(b.op))
+      if (!["read", "create", "renew", "password", "payment"].includes(b.op))
         return send({ error: "Amal taqiqlangan" }, 403);
       requireOk(b.op === "read" || b.account === "admin", "Sessiya almashdi");
+
+      if (b.op === "payment") {
+        const ref = field(b.reference, 80),
+          amount = Number(b.amount);
+        requireOk(
+          Number.isSafeInteger(amount) &&
+            amount > 0 &&
+            !["admin", "demo"].includes(b.login),
+        );
+        const school = await one(field(b.login, 40));
+        requireOk(school?.expiry, "Avval obuna muddatini belgilang");
+        const until = date(b.expiry);
+        const previous = (
+          await sql("SELECT * FROM payment WHERE reference=?", ref)
+        ).rows[0];
+        if (previous)
+          requireOk(
+            previous.account === b.login &&
+              previous.until_day === until &&
+              Number(previous.amount) === amount,
+            "Kvitansiya band",
+          );
+        else {
+          requireOk(
+            until > school.expiry && until >= day(),
+            "Yangi muddat avvalgisidan keyin bo‘lsin",
+          );
+          if (cloud) {
+            const r = await sql(
+              "WITH changed AS (UPDATE school SET expiry=? WHERE login=? AND expiry=? RETURNING login) INSERT INTO payment(reference,account,amount,paid,until_day) SELECT ?,login,?,?,? FROM changed",
+              until,
+              b.login,
+              school.expiry,
+              ref,
+              amount,
+              day(),
+              until,
+            );
+            requireOk(r.changes === 1, "Muddat o‘zgardi, yangilang");
+          } else {
+            db.exec("BEGIN IMMEDIATE");
+            try {
+              db.prepare("INSERT INTO payment VALUES(?,?,?,?,?)").run(
+                ref,
+                b.login,
+                amount,
+                day(),
+                until,
+              );
+              requireOk(
+                db
+                  .prepare(
+                    "UPDATE school SET expiry=? WHERE login=? AND expiry=?",
+                  )
+                  .run(until, b.login, school.expiry).changes === 1,
+              );
+              db.exec("COMMIT");
+            } catch (e) {
+              db.exec("ROLLBACK");
+              throw e;
+            }
+          }
+        }
+      }
       if (b.op === "create")
         await create(
           field(b.login, 40),
@@ -225,6 +293,11 @@ export default async function handler(req, res) {
       }
       return send({
         admin: true,
+        payments: (
+          await sql(
+            "SELECT * FROM payment ORDER BY paid DESC,reference DESC LIMIT 50",
+          )
+        ).rows,
         account: "admin",
         schools: (
           await sql(

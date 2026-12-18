@@ -389,7 +389,7 @@ function rowsView() {
 }
 function render() {
   if (d.admin) {
-    main.innerHTML = `<section class="admin"><header>${logo}${btn("logout", "Chiqish", "log-out")}</header><header><h1>Maktablar</h1>${btn("create", "Maktab ochish", "plus", "primary")}</header>${card("Obunalar", d.schools.map((s) => `<div class="row"><span class="grow">${h(s.name)}<small>${h(s.login)} · ${fmt(s.expiry) || "Doimiy"}</small></span>${btn("renew", "Muddat", "calendar", "", s.login)}${btn("password", "", "key-round", "", s.login)}</div>`).join(""))}</section>`;
+    main.innerHTML = `<section class="admin"><header>${logo}${btn("logout", "Chiqish", "log-out")}</header><header><h1>Maktablar</h1>${btn("create", "Maktab ochish", "plus", "primary")}</header>${card("Obunalar", d.schools.map((s) => `<div class="row"><span class="grow">${h(s.name)}<small>${h(s.login)} · ${fmt(s.expiry) || "Doimiy"}</small></span>${(s.expiry ? btn("payment", "", "receipt", "", s.login) : "") + btn("renew", "Muddat", "calendar", "", s.login)}${btn("password", "", "key-round", "", s.login)}</div>`).join(""))}${d.payments?.length ? card("Oxirgi to‘lovlar", d.payments.map((p) => `<div class="row">${h(p.account)} · ${h(p.reference)} · ${h(p.amount)} UZS · ${fmt(p.until_day)}</div>`).join("")) : ""}</section>`;
     icons();
     return;
   }
@@ -419,10 +419,10 @@ function render() {
          ? search() +
            select +
            btn("add", "Qo‘shish", "user-plus", "primary") +
-           btn("import", "CSV", "upload", "soft")
+           btn("import", "Import", "upload", "soft")
          : page === "classes"
            ? btn("add", "Qo‘shish", "user-plus", "primary") +
-             btn("import", "CSV", "upload", "soft")
+             btn("import", "Import", "upload", "soft")
            : page === "rank"
              ? select +
                btn(
@@ -447,7 +447,7 @@ function person(id) {
   );
 }
 const scan = (name, t = "Inventar kodi", v = "") =>
-  `<div class="scan">${field(name, t, v)}${btn("camera", "", "camera", "soft", name)}</div><video hidden muted playsinline></video>`;
+  `<div class="scan">${field(name, t, v)}${btn("camera", "", "camera", "soft", name)}</div><video hidden muted playsinline></video><label class="link">Suratdan skanerlash<input hidden type="file" accept="image/*" data-barcode="${name}"></label>`;
 function issue(id, code = "") {
   if (!id) {
     mode = "give";
@@ -534,6 +534,22 @@ document.onclick = async (e) => {
           .map(([n, t, i]) => btn(n, t, i, "wide"))
           .join(""),
       );
+    if (a === "payment")
+      return popup(
+        "To‘lovni tasdiqlash",
+        '<form id="payment">' +
+          field("login", "Maktab", v, "text", "readonly") +
+          field("reference", "Kvitansiya ID") +
+          field("amount", "Summa · UZS", "", "number", 'required min="1"') +
+          field(
+            "expiry",
+            "Yangi muddat",
+            d.schools.find((s) => s.login === v).expiry,
+            "date",
+          ) +
+          save("To‘lov olindi") +
+          "</form>",
+      );
     if (a === "create" || a === "renew" || a === "password")
       return popup(
         a === "create" ? "Maktab ochish" : v,
@@ -569,8 +585,8 @@ document.onclick = async (e) => {
       );
     if (a === "import")
       return popup(
-        "CSV import",
-        `<p>UTF-8 fayl. Bir xil ID mavjud kartani yangilaydi. Xodimlar uchun sinf o‘rniga Xodim yoki O‘qituvchi yozing.</p><pre>id,ism,sinf\n001,Baxromov Sarvar,5A</pre><form id="import"><input type="file" name="csv" accept=".csv" required>${save("Yuklash")}</form>${btn("history", "Tarix importi", "history", "wide")}`,
+        "Kundalik va e-jurnal",
+        `<form id="excel"><p>XLSX · birinchi varaq. Ustunlar nomi turgan qatorni belgilang.</p><input type="file" name="xlsx" accept=".xlsx" required>${field("header", "Sarlavha qatori", "1", "number")}${save("Ustunlarni tanlash")}</form><hr><p>CSV · UTF-8 fayl. Bir xil ID mavjud kartani yangilaydi. Xodimlar uchun sinf o‘rniga Xodim yoki O‘qituvchi yozing.</p><pre>id,ism,sinf\n001,Baxromov Sarvar,5A</pre><form id="import"><input type="file" name="csv" accept=".csv" required>${save("Yuklash")}</form>${btn("history", "Tarix importi", "history", "wide")}`,
       );
     if (a === "receive" || a === "take") {
       if (v) {
@@ -626,7 +642,36 @@ document.oninput = (e) => {
     }
   }
 };
-document.onchange = (e) => {
+document.onchange = async (e) => {
+  if (e.target.dataset.barcode) {
+    const file = e.target.files[0];
+    if (!file) return;
+    stop();
+    const input = modal.querySelector(
+      '[name="' + e.target.dataset.barcode + '"]',
+    );
+    const url = URL.createObjectURL(file);
+    try {
+      const r =
+        await new ZXingBrowser.BrowserMultiFormatReader().decodeFromImageUrl(
+          url,
+        );
+      if (!input.isConnected) return;
+      input.value = r.getText();
+      if (["receive", "give"].includes(input.form.id))
+        input.form.requestSubmit();
+      else input.dispatchEvent(new Event("input", { bubbles: true }));
+    } catch {
+      error(
+        Error("Kod aniqlanmadi. Yaqinroq surat oling yoki kodni kiriting."),
+      );
+    } finally {
+      URL.revokeObjectURL(url);
+      e.target.value = "";
+    }
+    return;
+  }
+
   if (e.target.id === "group") {
     group = e.target.value;
     render();
@@ -636,6 +681,47 @@ document.onchange = (e) => {
     render();
   }
 };
+let sheet = [];
+async function mapSheet(b) {
+  if (b.xlsx.size > 5000000) throw Error("5 MB dan kichik fayl tanlang");
+  const rows = await readXlsxFile(b.xlsx);
+  const header = Number(b.header) - 1,
+    cols = rows[header];
+  if (!cols || rows.length <= header + 1)
+    throw Error("Sarlavha qatorini tekshiring");
+  sheet = rows.slice(header + 1);
+  const pick = (id, label, optional = false) =>
+    `<label>${label}<select name="${id}" ${optional ? "" : "required"}><option value="">Tanlang</option>${cols.map((c, i) => `<option value="${i}">${i + 1} · ${h(c)}</option>`).join("")}</select></label>`;
+  popup(
+    "Ustunlar",
+    '<form id="columns"><p>' +
+      sheet.length +
+      " qator. Mavjud ID kartani yangilaydi.</p>" +
+      pick("key", "Doimiy ID") +
+      pick("name", "F.I.Sh. yoki familiya") +
+      pick("first", "Ism alohida bo‘lsa", true) +
+      pick("group", "Sinf yoki lavozim", true) +
+      field("fixed", "Sinf ustuni bo‘lmasa umumiy guruh", "", "text", "") +
+      save("Import qilish") +
+      "</form>",
+  );
+}
+async function importSheet(b) {
+  const ids = new Set();
+  const rows = sheet.map((r, i) => {
+    const get = (k) => (b[k] === "" ? "" : String(r[b[k]] ?? "").trim());
+    const key = get("key"),
+      name = [get("name"), get("first")].filter(Boolean).join(" "),
+      group = get("group") || b.fixed.trim();
+    if (!key || !name || !group || ids.has(key))
+      throw Error(i + 1 + "-yozuvda ID, ism yoki sinfni tekshiring");
+    ids.add(key);
+    return { key, name, group };
+  });
+  await write("people", { rows }, rows.length + " karta saqlandi");
+  sheet = [];
+}
+
 document.onsubmit = async (e) => {
   e.preventDefault();
   const f = e.target,
@@ -648,6 +734,8 @@ document.onsubmit = async (e) => {
         throw Error("Ushbu kod uchun mos qarz topilmadi");
       return loan(l.id);
     }
+    if (f.id === "excel") return await mapSheet(b);
+    if (f.id === "columns") return await importSheet(b);
     if (["import", "history"].includes(f.id)) {
       const r = Papa.parse((await b.csv.text()).replace(/^\uFEFF/, ""), {
         header: true,
@@ -719,4 +807,3 @@ setInterval(() => {
   )
     refresh().catch(() => notify("Server bilan aloqa uzildi"));
 }, 4000);
-

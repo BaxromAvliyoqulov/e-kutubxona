@@ -24,3 +24,9 @@ Vercel Node 24 production uchun DATABASE_URL va ADMIN_HASH maxfiy qiymatlari ker
 
 ## Sinov va saqlash
 PostgreSQL maktab yozuvlari, rasmlar va amallarni alohida jadvallarda saqlaydi. Lokal SQLite va umumiy demo uchun 3.8 MB chegara mavjud. Serverli interfeys har 4 soniyada yangilanadi. Vercel bazasi sozlanmagan bo‘lsa, faqat bitta brauzer oynasida ishlaydigan demo yaratiladi. Kamera HTTPS yoki localhost talab qiladi. Elektron jurnal API va avtomatik to‘lov ulanmagan.
+
+## Jurnal, kamera va obuna
+Kartoteka → Import → XLSX. Birinchi varaq va sarlavha qatorini tanlang. Doimiy ID ustunini matn formatida saqlang. Guruhni ustundan yoki umumiy qiymat bilan kiriting. Bu fayl importi, bevosita API ulanmagan.
+Admin muddatli maktab uchun kvitansiya belgisidan foydalanadi. Faqat bank orqali tasdiqlangan haqiqiy tushumni kiriting. Takroriy kvitansiya obunani ikki marta uzaytirmaydi. Karta rekvizitlarini kiritmang.
+Mobil kamera ishlamasa suratdan skanerlash yoki nusxa kodini kiriting. WebKit test uchun Playwright WebKit o‘rnating va WEBKIT=1 bilan npm test bajaring.
+Neon main snapshot alohida branchga finalize=false bilan tiklandi. Yozuvlar nazorat summasi solishtirildi. Haqiqiy favqulodda tiklashda avval yozishni to‘xtating, alohida branchda sonlar va tarixni tekshiring, sessiyalarni bekor qiling va faqat egasi tasdiqlagandan keyin asosiy bazani almashtiring.

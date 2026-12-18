@@ -32,3 +32,8 @@ if (process.env.VERCEL) {
       js,
   );
 }
+
+copyFileSync(
+  "node_modules/read-excel-file/bundle/read-excel-file.min.js",
+  "public/excel.js",
+);

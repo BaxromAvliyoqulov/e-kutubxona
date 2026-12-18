@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { chromium } from "playwright";
+import { chromium, webkit } from "playwright";
 import { randomUUID } from "node:crypto";
 const server = spawn(process.execPath, ["server.mjs"], {
   env: {
@@ -68,6 +68,16 @@ try {
   await a("give", { ...give, rev: 6, code: "456" });
   await root("renew", { login: "one", expiry: "2020-01-01" });
   await a("read", {}, 401);
+  const pay = {
+    login: "one",
+    amount: "50000",
+    reference: "R01",
+    expiry: "2099-10-31",
+  };
+  await root("payment", pay);
+  assert.equal((await root("payment", pay)).payments.length, 1);
+  await root("payment", { ...pay, amount: "100" }, 400);
+  await b("payment", pay, 403);
   await client()("read", {}, 401);
   await b(
     "people",
@@ -100,7 +110,9 @@ try {
   );
 
   console.log("API OK");
-  browser = await chromium.launch({ channel: "msedge" });
+  browser = process.env.WEBKIT
+    ? await webkit.launch()
+    : await chromium.launch({ channel: "msedge" });
   const errors = [];
   async function open(width) {
     const p = await browser.newPage({ viewport: { width, height: 850 } });
@@ -154,6 +166,8 @@ try {
   );
   // Feed Code 128 C (1003) through the real browser decoder, replacing only the physical camera.
   await mobile.evaluate(() => {
+    if (!navigator.mediaDevices)
+      Object.defineProperty(navigator, "mediaDevices", { value: {} });
     navigator.mediaDevices.getUserMedia = async () => {
       const c = document.createElement("canvas");
       c.width = 640;
@@ -182,30 +196,77 @@ try {
       return stream;
     };
   });
+  async function scanTest() {
+    if (!process.env.WEBKIT) return click(mobile, "[data-a=camera]");
+    const png = await mobile.evaluate(() => {
+      const c = document.createElement("canvas");
+      c.width = 640;
+      c.height = 480;
+      const ctx = c.getContext("2d");
+      ctx.fillStyle = "white";
+      ctx.fillRect(0, 0, 640, 480);
+      ctx.fillStyle = "black";
+      let x = 92;
+      Array.from("2112322213121212232232112331112").forEach((n, i) => {
+        if (i % 2 === 0) ctx.fillRect(x, 130, 8 * Number(n), 220);
+        x += 8 * Number(n);
+      });
+      return c.toDataURL().split(",")[1];
+    });
+    await mobile
+      .locator("[data-barcode]")
+      .setInputFiles({
+        name: "scan.png",
+        mimeType: "image/png",
+        buffer: Buffer.from(png, "base64"),
+      });
+  }
+
   await click(mobile, ".bottom [data-a=give]");
   await click(mobile, "[data-a=person]");
-  await click(mobile, "[data-a=camera]");
+  await scanTest();
   await mobile
     .getByText("Kitob berildi", { exact: true })
     .waitFor({ timeout: 10000 });
-  assert.equal(
-    await mobile.evaluate(() => window.testTrack.readyState),
-    "ended",
-  );
+  if (!process.env.WEBKIT)
+    assert.equal(
+      await mobile.evaluate(() => window.testTrack.readyState),
+      "ended",
+    );
   await click(mobile, ".bottom [data-a=take]");
-  await click(mobile, "[data-a=camera]");
+  await scanTest();
   await mobile.locator("form#return").waitFor({ timeout: 10000 });
-  assert.equal(
-    await mobile.evaluate(() => window.testTrack.readyState),
-    "ended",
-  );
+  if (!process.env.WEBKIT)
+    assert.equal(
+      await mobile.evaluate(() => window.testTrack.readyState),
+      "ended",
+    );
   await click(mobile, ".submit");
   await mobile.getByText("Qarz yopildi").waitFor();
-  console.log("Code 128 scan and camera shutdown OK");
+  console.log(
+    process.env.WEBKIT
+      ? "Code 128 photo OK"
+      : "Code 128 scan and camera shutdown OK",
+  );
+
+  {await desktop.reload();await desktop.locator(".metrics").waitFor();
+    await click(desktop, "aside [data-a=people]");
+    await click(desktop, "[data-a=import]");
+    await desktop.locator("[name=xlsx]").setInputFiles("sample.xlsx");
+    await click(desktop, "#excel .submit");
+    await desktop.selectOption("#columns [name=key]", "0");
+    await desktop.selectOption("#columns [name=name]", "1");
+    await desktop.fill("[name=fixed]", "6B");
+    await click(desktop, "#columns .submit");
+    await desktop.locator("dialog").waitFor({state:"hidden"});await desktop.fill("#search", "Excel Sinov");
+    await desktop.getByText("Excel Sinov", { exact: false }).waitFor();
+    console.log("Excel OK");
+  }
 
   assert.deepEqual(errors, []);
-  console.log("Edge desktop + mobile OK");
+  console.log(process.env.WEBKIT ? "WebKit OK" : "Edge desktop + mobile OK");
 } finally {
   await browser?.close();
   server.kill();
 }
+
