@@ -46,3 +46,6 @@ Production cron Vercel Private Blob e-kutubxona-backups omborida oxirgi 30 kunli
 
 ## Telegram holati
 Kunlik cron nusxa tekshirilgach TELEGRAM_BOT_TOKEN va TELEGRAM_ADMIN_ID (faqat Production Sensitive) orqali status yuboradi. 500 zaxiralash xatosini, 502 nusxa saqlanib xabar tasdiqlanmaganini bildiradi. Xatolarni id orqali solishtiring. Admin sessiyasida checkBackup amali shu jarayonni qo‘lda tekshiradi. Funksiya umuman ishga tushmasa yoki majburan to‘xtatilsa ichki xabar yuborilmaydi.
+
+## Rejali zaxira nazorati
+Faqat /api/backup chaqiruvi backup_heartbeat jadvaliga boshlanish va yakunni yozadi. /api/backup-health shaxsiy ma’lumotsiz vaqt va natijani qaytaradi. 04:12 Toshkent vaqtida alohida muhitda node watchdog.mjs ishlaydi. --dry-run Telegram xabarini yubormay tekshiradi. Tasdiqlangan xato uchun takroriy ogohlantirish yuborilmaydi. Oddiy status botning shu loyihaga tegishli 296-xabarini yangilaydi.

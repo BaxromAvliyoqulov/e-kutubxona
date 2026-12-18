@@ -4,7 +4,7 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "node status.test.mjs && node backup.test.mjs && node postgres.test.mjs && node test.mjs",
+    "test": "node watchdog.test.mjs && node status.test.mjs && node backup.test.mjs && node postgres.test.mjs && node test.mjs",
     "start": "node server.mjs",
     "build": "node build.mjs"
   },
@@ -30,4 +30,5 @@
     "node": "24.x"
   }
 }
+
 

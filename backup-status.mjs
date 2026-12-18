@@ -1,3 +1,5 @@
+import { notify } from "./telegram.mjs";
+export { notify };
 import { randomUUID } from "node:crypto";
 import { archive } from "./vault.mjs";
 const time = new Intl.DateTimeFormat("ru-RU", {
@@ -45,35 +47,6 @@ export function message({ start, end, ok, stage, path, existing, manual, id }) {
         ]),
   ].join("\n");
 }
-export async function notify(text, request = fetch) {
-  const { TELEGRAM_BOT_TOKEN: token, TELEGRAM_ADMIN_ID: chat } = process.env;
-  if (!token || !chat) throw Error("Configuration");
-  for (let attempt = 0; attempt < 2; attempt++) {
-    const r = await request(
-      "https://api.telegram.org/bot" + token + "/sendMessage",
-      {
-        method: "POST",
-        redirect: "error",
-        signal: AbortSignal.timeout(8000),
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          chat_id: chat,
-          text,
-          parse_mode: "HTML",
-          disable_web_page_preview: true,
-        }),
-      },
-    );
-    const data = await r.json();
-    if (r.ok && data.ok) return data.result.message_id;
-    const wait = data.parameters?.retry_after;
-    if (attempt === 0 && r.status === 429 && wait > 0 && wait <= 5) {
-      await new Promise((done) => setTimeout(done, wait * 1000));
-      continue;
-    }
-    throw Error("Telegram rejected");
-  }
-}
 export async function run(
   pool,
   { manual = false, save = archive, send = notify, log = console.error } = {},
@@ -99,7 +72,7 @@ export async function run(
   const end = Date.now();
   try {
     const messageId = await send(
-      message({ ...result, stage, start, end, id, manual }),
+      message({ ...result, stage, start, end, id, manual }),undefined,!result.ok,
     );
     return { ...result, id, notified: true, messageId };
   } catch {
@@ -107,3 +80,4 @@ export async function run(
     return { ...result, id, notified: false };
   }
 }
+
