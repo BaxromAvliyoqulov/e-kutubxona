@@ -30,3 +30,7 @@ Kartoteka → Import → XLSX. Birinchi varaq va sarlavha qatorini tanlang. Doim
 Admin muddatli maktab uchun kvitansiya belgisidan foydalanadi. Faqat bank orqali tasdiqlangan haqiqiy tushumni kiriting. Takroriy kvitansiya obunani ikki marta uzaytirmaydi. Karta rekvizitlarini kiritmang.
 Mobil kamera ishlamasa suratdan skanerlash yoki nusxa kodini kiriting. WebKit test uchun Playwright WebKit o‘rnating va WEBKIT=1 bilan npm test bajaring.
 Neon main snapshot alohida branchga finalize=false bilan tiklandi. Yozuvlar nazorat summasi solishtirildi. Haqiqiy favqulodda tiklashda avval yozishni to‘xtating, alohida branchda sonlar va tarixni tekshiring, sessiyalarni bekor qiling va faqat egasi tasdiqlagandan keyin asosiy bazani almashtiring.
+
+## Kunlik nusxa
+Vercel Production cron /api/backup har kuni 22:00 UTC (Toshkent 03:00). CRON_SECRET talab qilinadi. library_backup.runs va entries oxirgi 7 muvaffaqiyatli kunni saqlaydi. Nusxa ayni PostgreSQL bazasida. Tashqi avariya zaxirasi uchun alohida ombor kerak. Sessiyalar va tezlik cheklovlari olinmaydi.
+Tiklashni faqat ajratilgan test branchida bajaring. Kerakli day va kind uchun jsonb_populate_record(NULL::public.school,payload) kabi qatorlarni avval school, keyin payment, library_record, library_photo, library_event tartibida mos sxemaga yuklang. library_record.seq ketma-ketligini eng katta qiymatga moslang. Asosiy bazani almashtirishdan avval kartalar va qarzlar sonini solishtiring.
